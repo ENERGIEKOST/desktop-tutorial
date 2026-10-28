@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Супер Ферма v3.6</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none;}
+body{font-family:'Nunito',sans-serif;background:#121212;margin:0;display:flex;justify-content:center;align-items:center;height:100vh;height:100dvh;color:#fff;overflow:hidden}
+.game-container{width:100%;max-width:420px;height:100%;height:100dvh;max-height:850px;background:radial-gradient(circle at center,#1b5e20 0%,#0a2e10 100%);display:flex;flex-direction:column;overflow:hidden;position:relative;box-shadow:0 20px 50px rgba(0,0,0,.8);border:1px solid #2e7d32}
+
+/* ПОГОДА */
+#weatherOverlay {position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:5;transition:background 2s;}
+.weather-rain {background: rgba(33, 150, 243, 0.15); box-shadow: inset 0 0 100px rgba(33, 150, 243, 0.3);}
+.weather-drought {background: rgba(255, 152, 0, 0.15); box-shadow: inset 0 0 100px rgba(255, 152, 0, 0.3);}
+
+/* АНИМАЦИЯ ДОЖДЯ */
+.rain-drop { position: absolute; width: 2px; height: 15px; background: rgba(100, 181, 246, 0.6); animation: fall linear forwards; pointer-events: none; z-index: 6; }
+@keyframes fall { 0% { transform: translateY(-100px); } 100% { transform: translateY(100vh); opacity: 0; } }
+
+/* ВЕРХНЯЯ ПАНЕЛЬ */
+.top-bar{background:rgba(0,0,0,.4);backdrop-filter:blur(10px);padding:10px 15px;display:flex;justify-content:space-between;align-items:flex-start;font-size:13px;border-bottom:1px solid rgba(255,255,255,.1);z-index:10;flex-shrink:0}
+.xp-container{display:flex;flex-direction:column;width:140px}
+.xp-text{font-size:11px;margin-bottom:4px;font-weight:800;color:#aed581}
+.xp-bar-bg{width:100%;height:8px;background:rgba(0,0,0,.6);border-radius:4px;overflow:hidden;border:1px solid rgba(255,255,255,.1)}
+.xp-bar-fill{height:100%;background:linear-gradient(90deg,#8bc34a,#4caf50);width:0%;transition:width .3s;border-radius:4px}
+
+.buffs-bar{display:flex;gap:5px;font-size:9px;margin-top:6px;flex-wrap:wrap;}
+.buff-item{background:rgba(0,0,0,0.6);padding:2px 6px;border-radius:4px;font-weight:800;border:1px solid rgba(255,255,255,.2);color:#ffca28;display:none;}
+
+.wallet-box {display:flex; align-items:center; gap:15px;}
+.wallet{display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-weight:800;font-size:15px;}
+.coin-text{color:#fff; text-shadow: 0 0 5px rgba(255,202,40,0.8);}
+.coin-text::before { content: '💰 '; color: #ffca28; }
+.ruby-text{color:#fff; text-shadow: 0 0 5px rgba(255,82,82,0.8);}
+.ruby-text::before { content: '💎 '; color: #ff5252; }
+
+.settings-btn{font-size:22px;cursor:pointer;color:#fff;opacity:0.7;transition:0.2s; padding: 5px;}
+.settings-btn:active{transform:scale(0.9);opacity:1}
+
+.main-content{flex-grow:1;overflow-y:auto;position:relative;display:flex;flex-direction:column;padding-bottom:300px; /* Увеличен отступ, чтобы амбар точно не перекрывал грядки */}
+.main-content::-webkit-scrollbar{width:4px}
+.main-content::-webkit-scrollbar-thumb{background:#4caf50;border-radius:4px}
+
+.farm-tab{display:flex;flex-direction:column;flex-grow:1;padding:10px;position:relative}
+.weather-banner{font-size:11px;text-align:center;padding:4px;border-radius:6px;margin-bottom:8px;font-weight:800;background:rgba(255,255,255,0.1);position:relative;z-index:10;}
+.market-banner{font-size:12px;text-align:center;padding:6px;border-radius:6px;margin-bottom:8px;font-weight:800;background:linear-gradient(90deg, #ffd54f, #ffb300);color:#000;animation:pulse 2s infinite;position:relative;z-index:10;}
+
+/* ГРЯДКИ */
+.plots-grid{display:flex;flex-direction:column;gap:8px;width:100%;margin:0;padding:0;position:relative;z-index:10;}
+.plot{width:100%;min-height:75px;background:linear-gradient(180deg,#5d4037 0%,#3e2723 100%);border-radius:12px;display:flex;flex-direction:row;align-items:center;justify-content:space-between;padding:10px 15px;box-shadow:inset 0 5px 15px rgba(0,0,0,.8),0 8px 15px rgba(0,0,0,.4);border:3px solid #8d6e63;transition:.2s;cursor:pointer;position:relative;overflow:hidden;}
+.plot.empty{background:rgba(255,255,255,0.05);border-color:#8d6e63;border-style:dashed;}
+.plot.dry{border-color:#ff9800;}
+.plot.weeds{border-color:#8bc34a;}
+.plot.ready{border-color:#4caf50;box-shadow:0 0 15px rgba(76,175,80,.6);}
+.plot:active{transform:scale(.98)}
+.plot-icon{font-size:32px;margin-right:10px;filter:drop-shadow(0 4px 4px rgba(0,0,0,.6))}
+.plot-info{flex-grow:1;display:flex;flex-direction:column;align-items:flex-start;}
+.plot-name{font-size:14px;font-weight:800;color:#fff;text-shadow:1px 1px 2px #000}
+.plot-status{font-size:12px;font-weight:800;margin-top:2px;}
+.plot-progress-bg{width:100%;height:6px;background:rgba(0,0,0,0.5);border-radius:4px;margin-top:6px;overflow:hidden;}
+.plot-progress-fill{height:100%;background:#4caf50;border-radius:4px;transition:width 1s linear;}
+.plot-action-btn{background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.3);color:#fff;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:800;cursor:pointer;margin-left:10px;}
+
+.action-btn-main{background:linear-gradient(180deg,#66bb6a,#43a047);color:#fff;border:none;padding:12px;border-radius:12px;font-size:15px;font-weight:800;width:100%;box-shadow:0 5px 0 #2e7d32;cursor:pointer;display:none;margin-bottom:10px;position:relative;z-index:10;}
+
+/* АМБАР */
+.barn-area{background:rgba(0,0,0,.95);border-radius:12px 12px 0 0;border:1px solid rgba(255,255,255,.1);border-bottom:none;position:absolute;bottom:55px;left:0;width:100%;z-index:50;transition:transform 0.3s ease-in-out;transform:translateY(calc(100% - 45px));display:flex;flex-direction:column;will-change: transform; /* Убирает дерганье */}
+.barn-area.open{transform:translateY(0);}
+.barn-header{display:flex;justify-content:center;align-items:center;color:#aed581;font-weight:800;font-size:14px;height:45px;cursor:pointer;background:rgba(0,0,0,0.95);border-radius:12px 12px 0 0;border-bottom:1px solid rgba(255,255,255,0.1);}
+.barn-content{padding:10px; max-height: 250px; overflow-y: auto;}
+.barn-inventory{display:flex;flex-wrap:wrap;gap:5px;}
+.barn-item{background:rgba(255,255,255,.1);padding:5px 8px;border-radius:6px;font-weight:800;font-size:13px;display:flex;align-items:center;gap:6px;cursor:pointer;}
+.sell-btn{background:linear-gradient(180deg,#ffd54f,#ffb300);color:#000;border:none;padding:10px 14px;border-radius:8px;font-weight:800;cursor:pointer;font-size:14px;box-shadow:0 3px 0 #c79100;width:100%;margin-top:10px;}
+
+/* НАВИГАЦИЯ */
+.bottom-nav{display:flex;background:#0a260a;border-top:1px solid rgba(255,255,255,.1);flex-shrink:0;height:55px;padding-bottom:env(safe-area-inset-bottom);z-index:60;position:relative;}
+.nav-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 0;cursor:pointer;color:#777;font-size:10px;font-weight:800;position:relative}
+.nav-item .nav-icon{font-size:20px;margin-bottom:2px;filter:grayscale(100%);}
+.nav-item.active{color:#fff}
+.nav-item.active .nav-icon{filter:grayscale(0%);transform:translateY(-2px)}
+.nav-item .badge{position:absolute;top:4px;right:calc(50% - 18px);background:#ff5252;color:#fff;border-radius:8px;font-size:9px;padding:1px 5px;}
+
+/* МАГАЗИН */
+.shop-tab{padding:15px;display:none;padding-bottom:60px;}
+.shop-title{font-size:16px;color:#ffca28;font-weight:800;margin-bottom:10px;border-bottom:1px dashed rgba(255,255,255,.2);padding-bottom:5px}
+.shop-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.shop-item{background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.1);border-radius:12px;display:flex;flex-direction:column;align-items:center;padding:8px 5px;cursor:pointer;text-align:center;position:relative; min-height: 90px; justify-content: center;}
+.shop-item:active{transform:scale(0.95);}
+.shop-item.disabled{background:rgba(0,0,0,0.7); border-color: rgba(255,255,255,0.05); cursor:not-allowed; pointer-events:none;}
+.shop-item.disabled .s-emoji{filter:grayscale(100%) brightness(0.3);}
+.shop-item.disabled .s-name{color:#666;}
+.shop-item .s-emoji{font-size:28px;margin-bottom:5px}
+.shop-item .s-name{font-size:10px;font-weight:800;}
+.shop-item .s-price{font-size:11px;color:#ffca28;font-weight:800;margin-top:2px;}
+.locked-text{font-size:10px;color:#aaa;font-weight:800;margin-top:5px;background:rgba(0,0,0,0.3);padding:2px 6px;border-radius:4px;border:1px solid rgba(255,255,255,0.1);}
+.mastery-bar{width:80%;height:4px;background:rgba(0,0,0,0.5);border-radius:2px;margin-top:4px;overflow:hidden;}
+.mastery-fill{height:100%;background:#ffca28;}
+
+.tool-row{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.1);border-radius:10px;margin-bottom:6px;cursor:pointer;}
+.tool-row.disabled{opacity:0.5;pointer-events:none;}
+.order-card{background:rgba(255,202,40,.15);border:2px solid #ffca28;border-radius:12px;padding:15px;text-align:center;margin-bottom:10px}
+.pond-card{background:rgba(25,118,210,.2);border:2px solid #1976d2;border-radius:12px;padding:15px;text-align:center;margin-bottom:10px;min-height:180px;display:flex;flex-direction:column;justify-content:center;}
+.coop-card{background:rgba(255,152,0,.1);border:2px solid #ff9800;border-radius:12px;padding:15px;text-align:center;margin-bottom:10px;min-height:180px;display:flex;flex-direction:column;justify-content:center;}
+
+/* ПРОФИЛЬ */
+.profile-tab{padding:15px;display:none;padding-bottom:60px;}
+.passport{background:linear-gradient(135deg,#2c3e50,#000);border:2px solid #ffca28;border-radius:16px;padding:15px;margin-bottom:20px;position:relative;overflow:hidden;}
+.passport-header{display:flex;gap:15px;align-items:center;margin-bottom:15px;}
+.passport-avatar{font-size:45px;width:70px;height:70px;background:rgba(255,255,255,.1);border-radius:50%;display:flex;justify-content:center;align-items:center;border:3px solid #4caf50;cursor:pointer;position:relative;}
+.passport-avatar::after{content:'✏️';position:absolute;bottom:-5px;right:-5px;font-size:14px;background:#fff;border-radius:50%;padding:2px;}
+.p-stat{background:rgba(0,0,0,.6);padding:8px;border-radius:8px;width:48%;border:1px solid rgba(255,255,255,.1)}
+.p-stat span{display:block;font-size:10px;color:#ccc;text-transform:uppercase}
+.p-stat b{font-size:14px;color:#ffca28}
+
+/* ИСПРАВЛЕННЫЕ МОДАЛКИ (Теперь без обрезания верха) */
+.modal{display:none;position:absolute;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.85);backdrop-filter:blur(4px);z-index:100;overflow-y:auto;padding:20px;}
+.modal-content{background:#1b5e20;border:2px solid #4caf50;border-radius:16px;padding:20px;width:100%;max-width:380px;margin: 10% auto; position:relative; box-shadow: 0 10px 30px rgba(0,0,0,0.5);}
+.close-btn{position:absolute;top:12px;right:12px;color:#fff;background:#ff5252;width:26px;height:26px;display:flex;justify-content:center;align-items:center;border-radius:50%;font-size:14px;cursor:pointer;font-weight:800; z-index:10;}
+.upgrade-action-btn{background:linear-gradient(180deg,#66bb6a,#43a047);color:#fff;border:none;width:100%;padding:12px;border-radius:10px;font-size:14px;font-weight:800;cursor:pointer;margin-bottom:5px;}
+
+.settings-row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.1);font-size:14px;font-weight:800;}
+input[type=range]{width:100px;accent-color:#4caf50;}
+
+#notifications{position:absolute;top:60px;right:10px;z-index:2000;display:flex;flex-direction:column;align-items:flex-end;pointer-events:none}
+.notif{background:rgba(0,0,0,.85);color:#fff;padding:8px 14px;border-radius:8px;margin-bottom:6px;border-left:4px solid #fff;font-weight:800;font-size:12px;animation:notifIn .25s ease-out;}
+@keyframes notifIn{from{transform:translateX(30px);opacity:0}to{transform:translateX(0);opacity:1}}
+.floating-text{position:absolute;color:#fff;font-weight:800;font-size:20px;text-shadow:0 2px 5px #000;pointer-events:none;animation:floatUp 1s forwards;z-index:1000}
+@keyframes floatUp{0%{transform:translateY(0) scale(1);opacity:1}100%{transform:translateY(-50px) scale(0.8);opacity:0}}
+@keyframes pulse{0%{transform:scale(1)}50%{transform:scale(1.02)}100%{transform:scale(1)}}
+
+/* АНИМАЦИЯ МОНЕТ */
+.coin-fly { position: absolute; font-size: 24px; pointer-events: none; z-index: 2000; animation: flyToWallet 0.8s ease-in forwards; }
+@keyframes flyToWallet {
+    0% { transform: translate(0, 0) scale(1); opacity: 1; }
+    100% { transform: translate(var(--target-x), var(--target-y)) scale(0.5); opacity: 0; }
+}
+
+/* КАК ИГРАТЬ */
+.how-to-play h3 { color: #ffca28; font-size: 15px; margin: 15px 0 5px 0; display: flex; align-items: center; gap: 8px; border-bottom: 1px dashed rgba(255,255,255,0.2); padding-bottom: 5px; }
+.how-to-play p { margin: 0 0 10px 0; font-size: 13px; color: #ddd; line-height: 1.5; }
+</style>
+</head>
+<body>
+<div class="game-container" id="gameContainer">
+<div id="weatherOverlay"></div>
+<div id="notifications"></div>
+
+<div class="top-bar">
+    <div class="xp-container">
+        <div class="xp-text">Ур. <b id="levelText">1</b> | <b id="xpText">0/100</b></div>
+        <div class="xp-bar-bg"><div class="xp-bar-fill" id="xpBar"></div></div>
+        <div class="buffs-bar">
+            <div class="buff-item" id="buffWindmill">🎡 +15% Скорость</div>
+            <div class="buff-item" id="buffScarecrow">🎃 +10% Доход</div>
+            <div class="buff-item" id="buffYarilo">👨‍🌾 Ярило</div>
+            <div class="buff-item" id="buffPetrovich">👴 Авто-продажа</div>
+        </div>
+    </div>
+    
+    <div class="wallet-box">
+        <div class="wallet">
+            <span class="coin-text"><span id="coinsText">100</span></span>
+            <span class="ruby-text"><span id="rubiesText">10</span></span>
+        </div>
+        <div class="settings-btn" onclick="openSettings()">⚙️</div>
+    </div>
+</div>
+
+<div class="main-content">
+    <div id="tabFarm" class="farm-tab">
+        <div id="weatherBanner" class="weather-banner">☀️ Солнечно</div>
+        <div id="marketBanner" class="market-banner" style="display:none;">📈 Спрос x2!</div>
+        
+        <div style="display:flex; justify-content:space-between; margin-bottom:10px; position:relative; z-index:10;">
+            <button class="btn-submit" style="background:#1976d2; color:#fff; box-shadow:0 3px 0 #0d47a1; padding:6px 10px; font-size:12px;" onclick="openAutoSeedPicker()">
+                🌱 Авто-посев: <span id="autoSeedName">Морковь</span>
+            </button>
+        </div>
+
+        <button class="action-btn-main" id="globalActionBtn" onclick="handleGlobalAction()">Действие</button>
+        <div class="plots-grid" id="plotsContainer"></div>
+        
+        <div id="nextPlotBanner" style="text-align:center; padding:10px; background:rgba(0,0,0,0.5); border-radius:10px; margin-top:10px; color:#888; font-weight:800; display:none; position:relative; z-index:10;">
+            🔒 Следующая грядка на <span id="nextPlotLevel">10</span> ур.
+        </div>
+    </div>
+
+    <div id="tabShop" class="shop-tab">
+        <div class="shop-title">🌱 Семена</div><div class="shop-grid" id="shopSeeds"></div>
+        <div class="shop-title" style="margin-top:20px;">🧪 Удобрения</div><div class="shop-grid" id="shopFerts"></div>
+        <div class="shop-title" style="margin-top:20px;">🏕️ Аренда и Техника</div><div id="shopTools"></div>
+    </div>
+
+    <div id="tabTasks" class="shop-tab">
+        <div class="shop-title">📦 Госзаказ</div>
+        <div class="order-card">
+            <div class="order-title" id="orderText">3 Моркови</div>
+            <div class="order-progress">У вас: <b id="orderProgress" style="color:#4caf50;">0</b> / <span id="orderNeed">3</span></div>
+            <div class="order-reward">Награда: 💎 <span id="orderReward">15</span></div>
+            <button class="btn-submit" id="btnSubmitOrder" onclick="submitOrder()" disabled>Сдать заказ</button>
+        </div>
+
+        <div class="shop-title">📅 Ежедневные квесты</div>
+        <div id="dailyQuests" style="margin-bottom:20px;"></div>
+
+        <div class="shop-title">🎣 Пруд</div>
+        <div class="pond-card" id="pondCard"></div>
+
+        <div class="shop-title">🐔 Курятник</div>
+        <div class="coop-card" id="coopCard"></div>
+
+        <div class="shop-title">👷 Рабочие</div>
+        <ul class="machine-list" id="workersList"></ul>
+
+        <div class="shop-title">💱 Банк</div>
+        <div id="exchangeSection" style="text-align:center;">
+            <button class="upgrade-action-btn" id="btnUnlockExchange" style="background:#9c27b0; box-shadow:0 4px 0 #670063;" onclick="unlockExchange()">Построить Банк (💎 20)</button>
+            <div id="exchangeUI" style="display:none;">
+                <div style="font-size:12px; margin-bottom:10px; color:#aed581;">Баланс: 💰 <b id="exCoins">0</b> | 💎 <b id="exRubies">0</b></div>
+                <button class="btn-submit" style="width:100%; margin-bottom:5px;" onclick="exchange('rubyToCoins',1)">💎 1 → 💰 5000</button>
+                <button class="btn-submit" style="width:100%;" onclick="exchange('coinsToRuby',1)">💰 5000 → 💎 1</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="tabProfile" class="profile-tab">
+        <div class="passport">
+            <div class="passport-header">
+                <div class="passport-avatar" id="profileAvatar" onclick="changeAvatar()">👨‍🌾</div>
+                <div>
+                    <h2 id="profileName" style="margin:0; font-size:18px;">Фермер</h2>
+                    <div style="font-size:12px; color:#ffca28; font-weight:800;" id="profileTitle">Новичок</div>
+                    <div style="font-size:10px; color:#aaa; margin-top:4px;">Ферма: <span id="profileFarmName">Солнечная</span></div>
+                </div>
+            </div>
+            <div style="display:flex; justify-content:space-between;">
+                <div class="p-stat"><span>Уровень:</span> <b id="pLevel">1</b></div>
+                <div class="p-stat"><span>В игре:</span> <b id="profilePlayTime">0м</b></div>
+            </div>
+        </div>
+
+        <div class="shop-title">🏅 Престиж</div>
+        <div style="background:rgba(0,0,0,.4); padding:15px; border-radius:12px; margin-bottom:20px;">
+            <div style="font-size:12px; color:#ccc; margin-bottom:10px;">Сбросьте ферму ради постоянного бонуса! Бонус: <b style="color:#8bc34a;" id="prestigeBonusText">x1.00</b></div>
+            <div class="xp-bar-bg" style="height:12px; margin-bottom:10px;">
+                <div class="xp-bar-fill" id="prestigeBar" style="background:linear-gradient(90deg,#ab47bc,#9c27b0); width:0%;"></div>
+            </div>
+            <div style="font-size:11px; text-align:right; margin-bottom:10px;" id="prestigeProgressText">0 / 1M</div>
+            <button id="btnPrestige" class="upgrade-action-btn" style="background:#9c27b0; box-shadow:0 4px 0 #670063;" onclick="doPrestige()" disabled>Сделать престиж</button>
+        </div>
+
+        <div class="shop-title">🏆 Достижения</div>
+        <div id="achievementsList"></div>
+    </div>
+</div>
+
+<div class="barn-area" id="barnArea">
+    <div class="barn-header" onclick="toggleBarn()">📦 Амбар <span id="barnArrow" style="margin-left:10px; transition:transform 0.3s;">▲</span></div>
+    <div class="barn-content">
+        <div class="barn-inventory" id="barnInventory"></div>
+        <button class="sell-btn" onclick="sellAll()">Продать всё 💰</button>
+    </div>
+</div>
+
+<div class="bottom-nav">
+    <div class="nav-item active" onclick="switchTab('Farm')" id="navFarm"><div class="nav-icon">🌾</div><div>Ферма</div></div>
+    <div class="nav-item" onclick="switchTab('Shop')" id="navShop"><div class="nav-icon">🛒</div><div>Магазин</div></div>
+    <div class="nav-item" onclick="switchTab('Tasks')" id="navTasks"><div class="nav-icon">📋</div><div>Дела</div><span class="badge" id="taskBadge" style="display:none">!</span></div>
+    <div class="nav-item" onclick="switchTab('Profile')" id="navProfile"><div class="nav-icon">👤</div><div>Профиль</div></div>
+</div>
+
+<div class="modal" id="infoModal">
+    <div class="modal-content">
+        <span class="close-btn" onclick="closeModal()">✖</span>
+        <div class="modal-title" id="mTitle" style="font-size:18px; margin-bottom:10px;">Название</div>
+        <div class="modal-desc" id="mDesc" style="font-size:12px; color:#ccc; margin-bottom:15px; line-height: 1.4;">Описание</div>
+        <div class="modal-effect" id="mEffect" style="background:rgba(0,0,0,.3); padding:10px; border-radius:8px; font-size:13px; margin-bottom:15px;">Эффект</div>
+        <div id="mActionArea"></div>
+    </div>
+</div>
+
+<div class="modal" id="seedPickerModal">
+    <div class="modal-content">
+        <span class="close-btn" onclick="closeSeedPicker()">✖</span>
+        <div class="modal-title">🌱 Выберите семя</div>
+        <div class="shop-grid" id="seedPickerGrid" style="margin-top:15px;"></div>
+    </div>
+</div>
+
+<div class="modal" id="settingsModal">
+    <div class="modal-content">
+        <span class="close-btn" onclick="closeSettings()">✖</span>
+        <div class="modal-title">⚙️ Настройки</div>
+        <div class="settings-row">
+            <span>Громкость</span>
+            <input type="range" id="volumeSlider" min="0" max="100" value="50" onchange="changeVolume()">
+        </div>
+        <div class="settings-row">
+            <span>Вибрация</span>
+            <input type="checkbox" id="vibrationToggle" onchange="toggleVibration()" style="width:20px; height:20px; accent-color:#4caf50;">
+        </div>
+        <div class="settings-row" style="cursor:pointer;" onclick="showHowToPlay()">
+            <span>📖 Как играть</span>
+            <span>➡️</span>
+        </div>
+        <div class="settings-row" style="border:none;">
+            <span>Версия игры</span>
+            <span style="color:#aed581;">v3.6.0</span>
+        </div>
+        <button onclick="resetGame()" style="background:rgba(255,0,0,0.2); color:#ff5252; border:1px solid #ff5252; padding:10px; border-radius:8px; width:100%; font-weight:800; cursor:pointer; margin-top:20px;">🗑️ Сбросить прогресс</button>
+    </div>
+</div>
+
+<div class="modal" id="hireModal">
+    <div class="modal-content">
+        <span class="close-btn" onclick="closeModal()">✖</span>
+        <div class="modal-title" id="hireTitle">Нанять</div>
+        <div class="modal-desc" id="hireDesc">Выберите время аренды</div>
+        <div id="hireOptions" style="display:flex; flex-direction:column; gap:8px;"></div>
+    </div>
+</div>
+</div>
+
+<script>
+const BASE_SEEDS=[
+{id:1,name:'Морковь',emoji:'🥕',cost:15,xp:5,sell:25,time:20,reqLvl:1},
+{id:2,name:'Пшеница',emoji:'🌾',cost:40,xp:10,sell:70,time:30,reqLvl:2},
+{id:3,name:'Огурец',emoji:'🥒',cost:120,xp:25,sell:220,time:45,reqLvl:4},
+{id:4,name:'Помидор',emoji:'🍅',cost:400,xp:60,sell:800,time:60,reqLvl:6},
+{id:5,name:'Лук',emoji:'🧅',cost:1000,xp:120,sell:2000,time:75,reqLvl:8},
+{id:6,name:'Клубника',emoji:'🍓',cost:2500,xp:250,sell:6000,time:90,reqLvl:10},
+{id:7,name:'Кукуруза',emoji:'🌽',cost:6000,xp:500,sell:15000,time:120,reqLvl:13},
+{id:8,name:'Арбуз',emoji:'🍉',cost:15000,xp:1000,sell:40000,time:150,reqLvl:16},
+{id:9,name:'Дыня',emoji:'🍈',cost:40000,xp:2000,sell:110000,time:180,reqLvl:19},
+{id:10,name:'Виноград',emoji:'🍇',cost:100000,xp:4000,sell:300000,time:210,reqLvl:20},
+{id:11,name:'Ананас',emoji:'🍍',cost:250000,xp:8000,sell:800000,time:240,reqLvl:23},
+{id:12,name:'Роза',emoji:'🌹',cost:600000,xp:16000,sell:2000000,time:300,reqLvl:25},
+{id:13,name:'Бамбук',emoji:'🎋',cost:1500000,xp:32000,sell:5000000,time:360,reqLvl:28},
+{id:14,name:'Лотос',emoji:'🌺',cost:4000000,xp:64000,sell:15000000,time:420,reqLvl:30},
+{id:15,name:'Кактус',emoji:'🌵',cost:10000000,xp:128000,sell:40000000,time:480,reqLvl:33},
+{id:16,name:'Гриб',emoji:'🍄',cost:25000000,xp:256000,sell:100000000,time:540,reqLvl:35},
+{id:17,name:'Орхидея',emoji:'🌼',cost:150000000,xp:1000000,sell:600000000,time:660,reqLvl:40},
+{id:18,name:'Звездный плод',emoji:'⭐',cost:1000000000,xp:4000000,sell:4000000000,time:840,reqLvl:45},
+{id:19,name:'Драконий фрукт',emoji:'🐉',cost:6000000000,xp:16000000,sell:25000000000,time:1080,reqLvl:50},
+{id:20,name:'Зол. яблоко',emoji:'🍎',cost:600000000000,xp:512000000,sell:2500000000000,time:2400,reqLvl:75},
+{id:21,name:'Божественный плод',emoji:'✨',cost:10000000000000,xp:4000000000,sell:40000000000000,time:3600,reqLvl:100}
+];
+
+const FERT_INFO={
+torf:{name:'Торф',icon:'🌱',cost:100,currency:'coins',time:30,reqLvl:2},
+azot:{name:'Азот',icon:'🧪',cost:2,currency:'rubies',time:120,reqLvl:4},
+super:{name:'Суперфосфат',icon:'✨',cost:5,currency:'rubies',time:300,reqLvl:6}
+};
+
+const MACHINE_INFO={
+cultivator:{name:'Культиватор',icon:'⚙️',desc:'Трактор. Бонус к опыту.',reqLvl:5,effect:l=>`Опыт: <b>+${20*l}%</b>`,cost:l=>(l+1)*15},
+seeder:{name:'Сеялка',icon:'🚛',desc:'Скидка на семена.',reqLvl:6,effect:l=>`Скидка: <b>${l}%</b>`,cost:l=>(l+1)*20},
+harvester:{name:'Комбайн',icon:'🚜',desc:'Доход + кнопка "Собрать всё".',reqLvl:8,effect:l=>`Доход: <b>+${20*l}%</b>`,cost:l=>(l+1)*25},
+irrigator:{name:'Ороситель',icon:'💦',desc:'Авто-полив + кнопка "Полить всё".',reqLvl:10,effect:l=>`Время: <b>-${2*l} сек.</b>`,cost:l=>(l+1)*20}
+};
+
+const WORKERS_INFO={
+petrovich:{name:'Петрович',icon:'👴',desc:'Авто-продажа (кроме заказов).',reqLvl:6,effect:'Авто-продажа.',cost:15},
+yarilo:{name:'Ярило',icon:'👨‍🌾',desc:'Полная автоматизация фермы.',reqLvl:12,effect:'Сбор, полив, прополка.',cost:50}
+};
+
+const RENTALS_INFO={
+scarecrow:{name:'Пугало',icon:'🎃',desc:'+10% к цене продажи.',reqLvl:3,effect:'+10% к доходу',cost:10},
+windmill:{name:'Ветряк',icon:'🎡',desc:'Ускоряет рост на 15%.',reqLvl:7,effect:'-15% ко времени',cost:15}
+};
+
+const ACHIEVEMENTS=[
+{id:'harv_1',icon:'🌱',title:'Первый урожай',desc:'Собери 1 растение',reward:2,check:s=>s.stats.harvested>=1},
+{id:'harv_50',icon:'🧺',title:'Трудяга',desc:'Собери 50 растений',reward:5,check:s=>s.stats.harvested>=50},
+{id:'water_50',icon:'💧',title:'Водолей',desc:'Полей 50 растений',reward:5,check:s=>s.stats.watered>=50},
+{id:'fert_10',icon:'🧪',title:'Агроном',desc:'Используй 10 удобрений',reward:10,check:s=>s.stats.fertUsed>=10},
+{id:'rich_100k',icon:'💰',title:'Богач',desc:'Заработай 100K монет',reward:10,check:s=>s.stats.earnedCoins>=100000},
+{id:'lvl_20',icon:'⭐',title:'Профи',desc:'Достигни 20 уровня',reward:15,check:s=>s.level>=20},
+{id:'lvl_50',icon:'🌟',title:'Магнат',desc:'Достигни 50 уровня',reward:30,check:s=>s.level>=50},
+{id:'fish_50',icon:'🐟',title:'Рыбак',desc:'Собери 50 рыб',reward:10,check:s=>(s.pond.totalFish||0)>=50}
+];
+
+function newPlot(status='locked'){return{status,seed:null,timeLeft:0,maxTime:0,halfTimeTriggered:false}}
+function freshState(){
+const farmNames = ['Солнечная', 'Зеленая', 'Удача', 'Рассвет', 'Золотая', 'Тихая'];
+const randomFarm = farmNames[Math.floor(Math.random() * farmNames.length)];
+const today = new Date().toDateString();
+const st={
+    level:1, xp:0, coins:100, rubies:10,
+    plots:[newPlot('empty'), newPlot('locked'), newPlot('locked'), newPlot('locked'), newPlot('locked'), newPlot('locked'), newPlot('locked'), newPlot('locked')],
+    barn:{}, plantMastery:{}, fertilizers:{torf:0,azot:0,super:0},
+    machines:{cultivator:0,seeder:0,harvester:0,irrigator:0},
+    workers:{yarilo:0,petrovich:0}, rentals:{windmill:0,scarecrow:0},
+    pond:{fish:0,timeLeft:60,maxTime:60,totalFish:0},
+    coop:{eggs:0,timeLeft:180,maxTime:180},
+    market:{cropId:1, timeLeft:3600},
+    weather:{type:'sun', timeLeft:900},
+    order:{seedId:1,amount:3,reward:15,active:true},
+    dailyQuests: { date: today, harvest:0, water:0, earn:0, claimedH:false, claimedW:false, claimedE:false },
+    profile:{name:'Фермер_'+Math.floor(Math.random()*900+100),farmName:randomFarm,avatar:'👨‍🌾',startTimestamp:Date.now(),totalPlayTime:0},
+    stats:{planted:0,harvested:0,watered:0,weeded:0,fertUsed:0,earnedCoins:0},
+    claimedAchievements:[], lastSave:Date.now(), prestige:0, prestigeBonus:1, canPrestige:false,
+    autoReplantId: 1, settings: { volume: 0.5, vibration: true }, exchangeUnlocked: false,
+    barnOpen: false
+};
+BASE_SEEDS.forEach(s=>{st.plantMastery[s.id]={xp:0,lvl:1}});
+return st;
+}
+let state=freshState();
+let audioCtx, pendingPlotIndex=null;
+let levelUpQueue = [], isLevelModalOpen = false;
+
+function initAudio(){ if(!audioCtx){try{audioCtx=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}} if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume(); }
+function playTone(f,t,d){ if(!audioCtx||state.settings.volume===0)return; const v=0.1*state.settings.volume; const o=audioCtx.createOscillator(),g=audioCtx.createGain(); o.type=t;o.frequency.setValueAtTime(f,audioCtx.currentTime); g.gain.setValueAtTime(v,audioCtx.currentTime); g.gain.exponentialRampToValueAtTime(.01,audioCtx.currentTime+d); o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+d); }
+const sounds={click:()=>playTone(600,'sine',.1),plant:()=>playTone(300,'triangle',.15),water:()=>playTone(400,'sine',.2),upgrade:()=>{playTone(523,'sine',.1);setTimeout(()=>playTone(783,'sine',.2),100)},error:()=>playTone(150,'square',.2),harvest:()=>{playTone(880,'square',.1);setTimeout(()=>playTone(1100,'square',.15),80)},sell:()=>{playTone(1200,'sine',.05);setTimeout(()=>playTone(1600,'sine',.1),50)}};
+function vibrate(ms){ if(state.settings.vibration && navigator.vibrate) navigator.vibrate(ms); }
+function showFloatingText(t,c='#fff'){const e=document.createElement('div');e.className='floating-text';e.innerText=t;e.style.color=c;e.style.left='50%';e.style.transform='translateX(-50%)';e.style.top='150px';document.getElementById('gameContainer').appendChild(e);setTimeout(()=>e.remove(),1000)}
+function showNotification(text,color='#fff'){const n=document.createElement('div');n.className='notif';n.innerText=text;n.style.color=color;n.style.borderLeftColor=color;document.getElementById('notifications').appendChild(n);setTimeout(()=>n.remove(),2500);}
+function formatTime(s) {if(s<0)s=0;const d=Math.floor(s/86400),h=Math.floor((s%86400)/3600),m=Math.floor((s%3600)/60);if(d>0)return `${d}д ${h}ч`;if(h>0)return `${h}ч ${m}м`;return `${m}м ${Math.floor(s%60)}с`;}
+function formatMoney(num) {if(num>=1e15)return(num/1e15).toFixed(2)+'Qa';if(num>=1e12)return(num/1e12).toFixed(2)+'T';if(num>=1e9)return(num/1e9).toFixed(2)+'B';if(num>=1e6)return(num/1e6).toFixed(2)+'M';if(num>=1e3)return(num/1e3).toFixed(1)+'K';return Math.floor(num);}
+function getXpForLevel(l){return Math.floor(100*Math.pow(1.15,l-1))}
+function prestigeThreshold(){return Math.floor(1000000*Math.pow(5,state.prestige))}
+
+function flyCoin(startX, startY) {
+    const coin = document.createElement('div');
+    coin.className = 'coin-fly';
+    coin.innerText = '🪙';
+    coin.style.left = startX + 'px';
+    coin.style.top = startY + 'px';
+    const wallet = document.querySelector('.wallet').getBoundingClientRect();
+    const gameContainer = document.getElementById('gameContainer').getBoundingClientRect();
+    const targetX = wallet.left - gameContainer.left + 20;
+    const targetY = wallet.top - gameContainer.top + 10;
+    coin.style.setProperty('--target-x', targetX + 'px');
+    coin.style.setProperty('--target-y', targetY + 'px');
+    document.getElementById('gameContainer').appendChild(coin);
+    setTimeout(() => coin.remove(), 800);
+}
+
+function createRain() {
+    if (state.weather.type !== 'rain') return;
+    const drop = document.createElement('div');
+    drop.className = 'rain-drop';
+    drop.style.left = Math.random() * 100 + '%';
+    drop.style.animationDuration = (Math.random() * 0.5 + 0.5) + 's';
+    document.getElementById('gameContainer').appendChild(drop);
+    setTimeout(() => drop.remove(), 1000);
+}
+setInterval(createRain, 50);
+
+function getTitle(lvl){
+    if(lvl>=50) return {name:"Легенда", bonus:'prestige'};
+    if(lvl>=35) return {name:"Магнат", bonus:'offline'};
+    if(lvl>=20) return {name:"Профи", bonus:'sell'};
+    if(lvl>=10) return {name:"Агроном", bonus:'xp'};
+    if(lvl>=5) return {name:"Фермер", bonus:'discount'};
+    return {name:"Новичок", bonus:'none'};
+}
+function getXpMultiplier(){
+  let m=1;
+  if(state.machines.cultivator>0)m+=(20*state.machines.cultivator)/100;
+  if(state.workers.yarilo>0)m+=.5;
+  if(getTitle(state.level).bonus==='xp') m+=0.10;
+  return m;
+}
+function getSellPrice(seed, ignoreMarket=false){
+  const m=state.plantMastery[seed.id]||{lvl:1};
+  const mb=1+(m.lvl-1)*.1;
+  let hb = state.machines.harvester>0?(20*state.machines.harvester)/100:0;
+  if(state.rentals.scarecrow>0) hb += 0.10;
+  if(getTitle(state.level).bonus==='sell') hb += 0.10;
+  let base = Math.floor(seed.sell*mb*(1+hb)*state.prestigeBonus);
+  if(!ignoreMarket && state.market && state.market.cropId === seed.id) base *= 2;
+  return base;
+}
+function getGrowthTime(seed){
+    let base = seed.time;
+    base -= 2*state.machines.irrigator;
+    if(state.rentals.windmill>0) base = base * 0.85;
+    if(state.weather.type==='drought') base = base * 0.8;
+    return Math.max(5, Math.floor(base));
+}
+function getSeedDiscount() {
+    let d = Math.min(50, state.machines.seeder);
+    if(getTitle(state.level).bonus==='discount') d += 5;
+    return d;
+}
+
+function saveGame(){state.lastSave=Date.now();localStorage.setItem('farmGameUnited',JSON.stringify(state))}
+let savePending=false; function saveGameThrottled(){if(savePending)return;savePending=true;setTimeout(()=>{saveGame();savePending=false},2000)}
+window.addEventListener('beforeunload',saveGame); setInterval(saveGame,30000);
+
+function loadGame(){
+const s=localStorage.getItem('farmGameUnited'); if(!s)return;
+try{
+const l=JSON.parse(s);
+const def=freshState();
+state=Object.assign({},def,l);
+state.profile=Object.assign({},def.profile,l.profile||{});
+state.pond=Object.assign({},def.pond,l.pond||{});
+state.coop=Object.assign({},def.coop,l.coop||{});
+state.market=Object.assign({},def.market,l.market||{});
+state.weather=Object.assign({},def.weather,l.weather||{});
+state.order=Object.assign({},def.order,l.order||{});
+state.workers=Object.assign({},def.workers,l.workers||{});
+state.rentals=Object.assign({},def.rentals,l.rentals||{});
+state.machines=Object.assign({},def.machines,l.machines||{});
+state.fertilizers=Object.assign({},def.fertilizers,l.fertilizers||{});
+state.stats=Object.assign({},def.stats,l.stats||{});
+state.settings=Object.assign({},def.settings,l.settings||{});
+if(state.autoReplantId===undefined) state.autoReplantId = 1;
+state.plots=(l.plots||def.plots).map(p=>Object.assign(newPlot(),p));
+while(state.plots.length<8)state.plots.push(newPlot());
+if(!state.order||!state.order.active) generateNewOrder();
+
+const today = new Date().toDateString();
+if(!state.dailyQuests || state.dailyQuests.date !== today) {
+    state.dailyQuests = { date: today, harvest:0, water:0, earn:0, claimedH:false, claimedW:false, claimedE:false };
+}
+
+const rawDiff=Math.max(0,Math.floor((Date.now()-state.lastSave)/1000));
+if(rawDiff>60){
+  const diff=Math.min(rawDiff,24*60*60);
+  const availSeeds = BASE_SEEDS.filter(s => state.level >= s.reqLvl);
+  const bestSeed = availSeeds[availSeeds.length - 1];
+  let off = Math.floor(bestSeed.sell * 0.005) * diff; 
+  
+  if(getTitle(state.level).bonus==='offline') off = Math.floor(off * 1.15);
+  
+  if(off>0){
+      state.coins += off;
+      setTimeout(()=>showNotification(`👋 Оффлайн доход: +${formatMoney(off)} 💰`,'#ffca28'), 1000);
+  }
+}
+}catch(e){console.warn(e)}
+}
+loadGame();
+
+function updateTimers() {
+    state.plots.forEach((p, i) => {
+        if (p.status === 'growing') {
+            const tEl = document.getElementById(`timer-${i}`);
+            if (tEl) tEl.innerText = `⏱ ${formatTime(p.timeLeft)}`;
+            const pEl = document.getElementById(`progress-${i}`);
+            if (pEl) {
+                const pct = Math.max(0, Math.min(100, (1 - p.timeLeft / p.maxTime) * 100));
+                pEl.style.width = pct + '%';
+            }
+        }
+    });
+}
+
+function updateUI(){
+    document.getElementById('autoSeedName').innerText = BASE_SEEDS.find(s=>s.id===state.autoReplantId).name;
+    document.getElementById('levelText').innerText=state.level;
+    document.getElementById('coinsText').innerText=formatMoney(state.coins);
+    document.getElementById('rubiesText').innerText=formatMoney(state.rubies);
+    
+    const xn=getXpForLevel(state.level);
+    document.getElementById('xpText').innerText=`${formatMoney(Math.floor(state.xp))}/${formatMoney(xn)}`;
+    document.getElementById('xpBar').style.width=`${Math.min(100,(state.xp/xn)*100)}%`;
+    
+    document.getElementById('buffWindmill').style.display = state.rentals.windmill > 0 ? 'block' : 'none';
+    document.getElementById('buffScarecrow').style.display = state.rentals.scarecrow > 0 ? 'block' : 'none';
+    document.getElementById('buffYarilo').style.display = state.workers.yarilo > 0 ? 'block' : 'none';
+    document.getElementById('buffPetrovich').style.display = state.workers.petrovich > 0 ? 'block' : 'none';
+
+    const wb = document.getElementById('weatherBanner');
+    const wo = document.getElementById('weatherOverlay');
+    wo.className = '';
+    if(state.weather.type === 'sun') { wb.innerText = '☀️ Солнечно'; wb.style.color = '#fff'; }
+    if(state.weather.type === 'rain') { wb.innerText = '🌧️ Дождь (Авто-полив)'; wb.style.color = '#64b5f6'; wo.classList.add('weather-rain'); }
+    if(state.weather.type === 'drought') { wb.innerText = '🔥 Засуха (Быстрый рост)'; wb.style.color = '#ff9800'; wo.classList.add('weather-drought'); }
+
+    const mb = document.getElementById('marketBanner');
+    if(state.market && state.market.timeLeft > 0) { mb.style.display = 'block'; mb.innerText = `📈 Спрос на ${BASE_SEEDS.find(s=>s.id===state.market.cropId).name} (x2)`; } else { mb.style.display = 'none'; }
+
+    checkPrestigeEligibility(); renderFarm(); renderShop(); renderTasks(); renderProfile();
+}
+
+function checkUnlocks(){
+const unlockLevels = [0, 5, 10, 20, 35, 50, 70, 90];
+state.plots.forEach((p, i) => { if (state.level >= unlockLevels[i] && p.status === 'locked') { p.status = 'empty'; showNotification(`Открыта грядка №${i+1}!`, '#ffca28'); } });
+}
+
+function renderFarm(){
+const c=document.getElementById('plotsContainer');c.innerHTML='';
+let readyCount=0, dryCount=0, weedCount=0, nextLockedLevel = null;
+
+state.plots.forEach((plot,i)=>{
+    if(plot.status === 'locked') { const unlockLvls = [0, 5, 10, 20, 35, 50, 70, 90]; if(!nextLockedLevel) nextLockedLevel = unlockLvls[i]; return; }
+    
+    const el=document.createElement('div');el.className='plot';el.id=`plot-${i}`;
+    if(plot.status==='empty'){ el.classList.add('empty'); el.innerHTML=`<div style="font-size:28px;color:#8d6e63;">➕</div><div class="plot-info"><div class="plot-name" style="color:#aed581;">Посадить</div></div>`; el.onclick=()=>handlePlotClick(i); }
+    else if(plot.status==='dry'){ if (state.machines.irrigator === 0) dryCount++; el.classList.add('dry'); el.innerHTML=`<div class="plot-icon">🌱</div><div class="plot-info"><div class="plot-name">${plot.seed.name}</div><div class="plot-status" style="color:#ffcc00">💧 Полить</div></div><button class="plot-action-btn" onclick="event.stopPropagation(); waterPlant(${i})">Полить</button>`; }
+    else if(plot.status==='weeds'){ if (state.workers.yarilo === 0) weedCount++; el.classList.add('weeds'); el.innerHTML=`<div class="plot-icon">🌿</div><div class="plot-info"><div class="plot-name">${plot.seed.name}</div><div class="plot-status" style="color:#ff5252">🌿 Сорняки</div></div><button class="plot-action-btn" onclick="event.stopPropagation(); weedPlant(${i})">Убрать</button>`; }
+    else if(plot.status==='growing'){ let pct = Math.max(0, Math.min(100, (1 - plot.timeLeft/plot.maxTime)*100)); let ic='🌱';if(plot.timeLeft<plot.maxTime*.7)ic='🌿';if(plot.timeLeft<plot.maxTime*.3)ic='🌳'; el.innerHTML=`<div class="plot-icon">${ic}</div><div class="plot-info"><div class="plot-name">${plot.seed.name}</div><div class="plot-status" style="color:#aed581" id="timer-${i}">⏱ ${formatTime(plot.timeLeft)}</div><div class="plot-progress-bg"><div class="plot-progress-fill" id="progress-${i}" style="width:${pct}%"></div></div></div><button class="plot-action-btn" onclick="event.stopPropagation(); useFertModal(${i})">🧪</button>`; }
+    else if(plot.status==='ready'){ if (state.workers.yarilo === 0) readyCount++; el.classList.add('ready'); el.innerHTML=`<div class="plot-icon ready-icon">${plot.seed.emoji}</div><div class="plot-info"><div class="plot-name">${plot.seed.name}</div><div class="plot-status" style="color:#4caf50">✅ Готово!</div></div><button class="plot-action-btn" style="background:#4caf50;" onclick="event.stopPropagation(); harvest(${i})">Собрать</button>`; }
+    c.appendChild(el);
+});
+
+const banner = document.getElementById('nextPlotBanner');
+if(nextLockedLevel) { banner.style.display = 'block'; document.getElementById('nextPlotLevel').innerText = nextLockedLevel; } else { banner.style.display = 'none'; }
+
+const b = document.getElementById('globalActionBtn');
+if (state.workers.yarilo > 0) { b.style.display = 'none'; } 
+else if (readyCount > 0 && state.machines.harvester > 0) { b.style.display = 'block'; b.innerText = `🧺 Собрать всё (${readyCount})`; b.onclick = () => { harvestAll(); vibrate(50); }; } 
+else if (dryCount > 0 && state.machines.irrigator > 0) { b.style.display = 'block'; b.innerText = `💧 Полить всё (${dryCount})`; b.onclick = () => { waterAll(); vibrate(50); }; } 
+else if (weedCount > 0 && state.workers.yarilo > 0) { b.style.display = 'block'; b.innerText = `🌿 Прополоть всё (${weedCount})`; b.onclick = () => { weedAll(); vibrate(50); }; } 
+else { b.style.display = 'none'; }
+
+const be=document.getElementById('barnInventory');be.innerHTML='';
+const ks=Object.keys(state.barn).filter(k=>state.barn[k]>0);
+if(ks.length===0) be.innerHTML='<span style="color:rgba(255,255,255,.3);font-size:11px">Амбар пуст</span>';
+else ks.forEach(id=>{ const s=BASE_SEEDS.find(s=>s.id==id); const price = getSellPrice(s); const hit = state.market && state.market.cropId === s.id; be.innerHTML+=`<div class="barn-item" onclick="sellOne(${id})" style="cursor:pointer;"><span>${s.emoji} x${state.barn[id]} ${hit?'🔥':''}</span><span style="font-size:10px; color:#ffca28; background:rgba(0,0,0,0.5); padding:2px 4px; border-radius:4px;">+${formatMoney(price)}💰</span></div>`; });
+
+const area = document.getElementById('barnArea'); 
+const arrow = document.getElementById('barnArrow');
+if (state.barnOpen) { area.classList.add('open'); arrow.style.transform = 'rotate(180deg)'; } 
+else { area.classList.remove('open'); arrow.style.transform = 'rotate(0deg)'; }
+}
+
+function toggleBarn(){ 
+    state.barnOpen = !state.barnOpen;
+    const area = document.getElementById('barnArea'); 
+    const arrow = document.getElementById('barnArrow'); 
+    if(state.barnOpen) { area.classList.add('open'); arrow.style.transform = 'rotate(180deg)'; } 
+    else { area.classList.remove('open'); arrow.style.transform = 'rotate(0deg)'; } 
+    sounds.click(); 
+    saveGame();
+}
+
+function handlePlotClick(i){ initAudio(); const p = state.plots[i]; if(p.status === 'empty') { plantSeed(state.autoReplantId, i); } else if(p.status === 'dry') { waterPlant(i); } else if(p.status === 'weeds') { weedPlant(i); } else if(p.status === 'ready') { harvest(i); } }
+
+function plantSeed(sid, ti, isMass=false){
+    const i = ti !== undefined ? ti : state.plots.findIndex(p=>p.status==='empty');
+    if(i===-1) return false;
+    const s = BASE_SEEDS.find(x=>x.id===sid);
+    const fc = Math.floor(s.cost * (1 - getSeedDiscount()/100));
+    if(state.coins < fc) { sounds.error(); vibrate([50,50,50]); showNotification('Мало монет!','#ff5252'); return false; }
+    state.coins -= fc; state.stats.planted++;
+    const gt = getGrowthTime(s);
+    state.plots[i] = {status:'dry', seed:s, timeLeft:gt, maxTime:gt, halfTimeTriggered:false};
+    sounds.plant(); vibrate(20); 
+    if(!isMass) { updateUI(); saveGame(); }
+    return true; // Возвращаем успех
+}
+
+function waterPlant(i){ if(state.plots[i].status!=='dry') return; state.plots[i].status='growing'; state.stats.watered++; state.dailyQuests.water++; sounds.water(); vibrate(20); updateUI(); saveGame(); }
+function weedPlant(i){ if(state.plots[i].status!=='weeds') return; state.plots[i].status='growing'; state.stats.weeded++; sounds.click(); updateUI(); saveGame(); }
+
+function harvest(i, isMass=false){
+    const p = state.plots[i]; if(!p || p.status!=='ready') return;
+    const sid = p.seed.id, s = p.seed;
+    const fs = getSellPrice(s);
+    
+    state.dailyQuests.harvest++;
+    state.dailyQuests.earn += fs;
+    state.stats.harvested++; addXp(s.xp);
+    
+    const orderNeeds = state.order && state.order.active && state.order.seedId === sid && (state.order.amount - (state.barn[sid]||0) > 0);
+    if(state.workers.petrovich>0 && !orderNeeds){
+        state.coins+=fs; state.stats.earnedCoins+=fs; 
+        showFloatingText(`👴 +${formatMoney(fs)} 💰`, '#ffca28');
+        const rect = document.getElementById(`plot-${i}`).getBoundingClientRect();
+        const gameRect = document.getElementById('gameContainer').getBoundingClientRect();
+        flyCoin(rect.left - gameRect.left + rect.width/2, rect.top - gameRect.top);
+    } else {
+        if(!state.barn[sid]) state.barn[sid]=0; state.barn[sid]++;
+    }
+    
+    state.plots[i] = {status:'empty', seed:null, timeLeft:0, maxTime:0};
+    sounds.harvest(); if(!isMass) vibrate(30);
+    
+    if (state.autoReplantId) {
+        const d = getSeedDiscount();
+        const cost = Math.floor(s.cost * (1 - d/100));
+        if (state.coins >= cost) { 
+            const success = plantSeed(state.autoReplantId, i, isMass);
+            if(success && !isMass) return; 
+        }
+    }
+    if(!isMass) { updateUI(); saveGame(); }
+}
+
+function harvestAll(){
+    let count=0; state.plots.forEach((p,i) => { if(p.status==='ready') { harvest(i, true); count++; } });
+    if(count>0){ sounds.harvest(); vibrate(50); updateUI(); saveGame(); }
+}
+function waterAll(){ state.plots.forEach((p,i) => {if(p.status==='dry') waterPlant(i);}); }
+function weedAll(){ state.plots.forEach((p,i) => {if(p.status==='weeds') weedPlant(i);}); }
+
+function sellOne(id) {
+    if (!state.barn[id] || state.barn[id] <= 0) return;
+    const s = BASE_SEEDS.find(x => x.id == id);
+    const price = getSellPrice(s);
+    state.barn[id]--;
+    state.coins += price;
+    state.stats.earnedCoins += price;
+    state.dailyQuests.earn += price;
+    sounds.sell();
+    
+    const rect = document.querySelector('.barn-area').getBoundingClientRect();
+    const gameRect = document.getElementById('gameContainer').getBoundingClientRect();
+    flyCoin(rect.left - gameRect.left + 50, rect.top - gameRect.top);
+    
+    showFloatingText(`+${formatMoney(price)} 💰`, '#ffca28');
+    updateUI();
+    saveGame();
+}
+
+function sellAll() {
+    let total = 0;
+    for(let id in state.barn) {
+        if(state.barn[id] > 0) {
+            const s = BASE_SEEDS.find(x => x.id == id);
+            total += state.barn[id] * getSellPrice(s);
+            state.barn[id] = 0;
+        }
+    }
+    if(total === 0) { sounds.error(); return; }
+    
+    state.coins += total;
+    state.stats.earnedCoins += total;
+    state.dailyQuests.earn += total;
+    sounds.sell();
+    
+    const rect = document.querySelector('.barn-area').getBoundingClientRect();
+    const gameRect = document.getElementById('gameContainer').getBoundingClientRect();
+    for(let i=0; i<5; i++) {
+        setTimeout(() => flyCoin(rect.left - gameRect.left + 50 + Math.random()*50, rect.top - gameRect.top), i*100);
+    }
+    
+    showFloatingText(`+${formatMoney(total)} 💰`, '#ffca28');
+    updateUI();
+    saveGame();
+}
+
+let pickingForAuto = false;
+function openAutoSeedPicker() { pickingForAuto = true; openSeedPicker(-1); }
+function openSeedPicker(plotIndex){
+    pendingPlotIndex = plotIndex;
+    const grid = document.getElementById('seedPickerGrid');
+    grid.innerHTML = BASE_SEEDS.map(s => {
+        if(state.level < s.reqLvl) return '';
+        const fc = Math.floor(s.cost * (1 - getSeedDiscount()/100));
+        const m = state.plantMastery[s.id];
+        const pct = (m.xp / (m.lvl*10)) * 100;
+        // ИСПРАВЛЕНО: Скрываем мастерство, если лвл 1
+        const mast = m.lvl > 1 ? `<div class="s-name" style="font-size:9px;color:#8bc34a;">📖 Ур. ${m.lvl}</div><div class="mastery-bar"><div class="mastery-fill" style="width:${pct}%"></div></div>` : '';
+        return `<div class="shop-item" onclick="pickSeed(${s.id})"><div class="s-emoji">${s.emoji}</div><div class="s-name">${s.name}</div><div class="s-price">💰 ${formatMoney(fc)}</div>${mast}</div>`;
+    }).join('');
+    document.getElementById('seedPickerModal').style.display='block'; // ИСПРАВЛЕНО: block для скролла
+}
+function pickSeed(sid){ if(pickingForAuto) { state.autoReplantId = sid; pickingForAuto = false; } else { plantSeed(sid, pendingPlotIndex); } closeSeedPicker(); updateUI(); saveGame(); }
+function closeSeedPicker(){ document.getElementById('seedPickerModal').style.display='none'; }
+
+function useFertModal(plotIndex){
+    let has = false; let html = '';
+    for(let k in FERT_INFO){ if(state.fertilizers[k] > 0) { has = true; html += `<button class="upgrade-action-btn" style="background:#1976d2;" onclick="applyFert('${k}', ${plotIndex})">${FERT_INFO[k].icon} ${FERT_INFO[k].name} (-${FERT_INFO[k].time}с)</button>`; } }
+    if(!has) { showNotification('Нет удобрений!','#ff5252'); return; }
+    document.getElementById('mTitle').innerText = 'Выберите удобрение'; document.getElementById('mDesc').innerText = 'Применится к этой грядке.'; document.getElementById('mEffect').innerHTML = ''; document.getElementById('mActionArea').innerHTML = html; document.getElementById('infoModal').style.display='block';
+}
+function applyFert(k, plotIndex){
+    if(state.plots[plotIndex].status !== 'growing') return;
+    state.fertilizers[k]--; state.stats.fertUsed++;
+    state.plots[plotIndex].timeLeft -= FERT_INFO[k].time;
+    if(state.plots[plotIndex].timeLeft <= 0) { state.plots[plotIndex].timeLeft = 0; state.plots[plotIndex].status = 'ready'; }
+    closeModal(); sounds.harvest(); updateUI(); saveGame();
+}
+
+function addXp(a){
+    a = Math.floor(a * getXpMultiplier()); state.xp += a;
+    let xn = getXpForLevel(state.level);
+    while(state.xp >= xn){
+        state.xp -= xn; state.level++; state.coins += 1000*state.level; state.rubies += 5;
+        xn = getXpForLevel(state.level);
+        levelUpQueue.push(state.level);
+    }
+    checkLevelUpQueue();
+}
+function checkLevelUpQueue(){
+    if(isLevelModalOpen || levelUpQueue.length === 0) return;
+    isLevelModalOpen = true;
+    const lvl = levelUpQueue.shift();
+    
+    const newSeeds = BASE_SEEDS.filter(s => s.reqLvl === lvl);
+    let unlockHtml = ''; if(newSeeds.length > 0) unlockHtml = `<div style="color:#ffca28; margin-top:10px;">Открыто: ${newSeeds.map(s=>s.name).join(', ')}</div>`;
+    document.getElementById('mTitle').innerHTML = `🎉 Уровень ${lvl}!`; document.getElementById('mDesc').innerText = `Вы получили награду: +${formatMoney(1000*lvl)} 💰 и +5 💎`; document.getElementById('mEffect').innerHTML = unlockHtml;
+    
+    let btn = `<button class="upgrade-action-btn" onclick="closeLevelModal()">Отлично</button>`;
+    if(newSeeds.length > 0) { const bestNew = newSeeds[newSeeds.length-1]; btn = `<button class="upgrade-action-btn" onclick="upgradeAutoSeed(${bestNew.id})">Улучшить авто-посев до ${bestNew.name}</button>` + btn; }
+    document.getElementById('mActionArea').innerHTML = btn; document.getElementById('infoModal').style.display='block';
+}
+function closeLevelModal(){ isLevelModalOpen = false; closeModal(); setTimeout(checkLevelUpQueue, 300); }
+function upgradeAutoSeed(id){ state.autoReplantId = id; closeLevelModal(); updateUI(); saveGame(); }
+
+function closeModal(){ document.getElementById('infoModal').style.display='none'; document.getElementById('hireModal').style.display='none'; }
+function openSettings(){ document.getElementById('volumeSlider').value = state.settings.volume*100; document.getElementById('vibrationToggle').checked = state.settings.vibration; document.getElementById('settingsModal').style.display='block'; }
+function closeSettings(){ document.getElementById('settingsModal').style.display='none'; }
+function changeVolume(){ state.settings.volume = document.getElementById('volumeSlider').value / 100; saveGame(); }
+function toggleVibration(){ state.settings.vibration = document.getElementById('vibrationToggle').checked; saveGame(); }
+
+function showHowToPlay(){
+    document.getElementById('mTitle').innerText = '📖 Как играть';
+    document.getElementById('mDesc').innerHTML = `
+        <div class="how-to-play">
+            <h3>🌱 Посадка и Уход</h3>
+            <p>Кликай на пустые грядки, чтобы посадить семена. Через 50% времени растения начнут сохнуть — их нужно поливать, иначе рост остановится. Сорняки тоже замедляют рост!</p>
+            <h3>🧺 Сбор и Продажа</h3>
+            <p>Созревший урожай собирай вручную или купи <b>Комбайн</b> для массового сбора. Урожай попадает в Амбар (внизу экрана). Продавай его или оставляй для Госзаказа.</p>
+            <h3>⚙️ Автоматизация</h3>
+            <p>Нанимай рабочих (Петрович, Ярило) и покупай технику. Они автоматизируют полив, сбор и продажу, чтобы ты мог просто наблюдать за ростом монет!</p>
+            <h3>📈 События и Бонусы</h3>
+            <p>Следи за Рынком (🔥) — случайный овощ продается в 2 раза дороже. А ежедневные квесты и оффлайн-доход помогут быстро разбогатеть.</p>
+            <h3>🏅 Престиж</h3>
+            <p>Заработай 1 миллион монет и сделай Престиж. Ферма сбросится, но ты получишь постоянный бонус x1.25 ко всему доходу навсегда!</p>
+        </div>
+    `;
+    document.getElementById('mEffect').innerHTML = ''; document.getElementById('mActionArea').innerHTML = `<button class="upgrade-action-btn" onclick="closeModal()">Понятно</button>`; document.getElementById('infoModal').style.display='block';
+}
+
+function resetGame(){ 
+    if(confirm('ВНИМАНИЕ! Весь прогресс, уровни и рубины будут удалены навсегда. Продолжить?')){ 
+        localStorage.removeItem('farmGameUnited');
+        location.reload(); 
+    } 
+}
+
+function renderShop(){
+let sh=''; BASE_SEEDS.forEach(s=>{
+    const lk=state.level<s.reqLvl; const fc=Math.floor(s.cost*(1-getSeedDiscount()/100));
+    const m=state.plantMastery[s.id]; const pct=(m.xp/(m.lvl*10))*100;
+    
+    if(lk) {
+        sh+=`<div class="shop-item disabled"><div class="s-emoji">${s.emoji}</div><div class="s-name">${s.name}</div><div class="locked-text">🔒 Нужен ${s.reqLvl} ур.</div></div>`;
+    } else {
+        const mast = m.lvl > 1 ? `<div class="s-name" style="font-size:9px;color:#8bc34a;">📖 Ур. ${m.lvl}</div><div class="mastery-bar"><div class="mastery-fill" style="width:${pct}%"></div></div>` : '';
+        sh+=`<div class="shop-item" onclick="openSeedPicker(-1)"><div class="s-emoji">${s.emoji}</div><div class="s-name">${s.name}</div><div class="s-price">💰 ${formatMoney(fc)}</div>${mast}</div>`;
+    }
+});
+document.getElementById('shopSeeds').innerHTML=sh;
+
+let fh=''; for(const k in FERT_INFO){
+    const i=FERT_INFO[k]; const cn=state.fertilizers[k]||0; const lk=state.level<i.reqLvl;
+    fh+=`<div class="shop-item ${lk?'disabled':''}" onclick="${lk?'':`openFertBuyModal('${k}')`}"><div class="s-emoji">${i.icon}</div><div class="s-name">${i.name} (x${cn})</div><div class="s-price">${i.currency==='coins'?'💰':'💎'} ${formatMoney(i.cost)}</div>${lk?`<div class="locked-text">🔒 ${i.reqLvl} ур.</div>`:''}</div>`;
+}
+document.getElementById('shopFerts').innerHTML=fh;
+
+let th='';
+for(const k in RENTALS_INFO){ const i=RENTALS_INFO[k]; const lk=state.level<i.reqLvl; const active = state.rentals[k] > 0; th+=`<div class="tool-row ${lk?'disabled':''}" onclick="${lk?'':`openHireModal('rental','${k}')`}"><div style="display:flex; gap:8px; align-items:center;"><span style="font-size:20px;">${i.icon}</span><span class="s-name">${i.name}</span></div><div>${active?`<span style="color:#8bc34a; font-size:12px;">${formatTime(state.rentals[k])}</span>`:`<span class="s-price">💎 ${i.cost}</span>`}</div></div>`; }
+for(const k in MACHINE_INFO){ const i=MACHINE_INFO[k]; const l=state.machines[k]; const lk=state.level<i.reqLvl; th+=`<div class="tool-row ${lk?'disabled':''}" onclick="${lk?'':`buyMachine('${k}')`}"><div style="display:flex; gap:8px; align-items:center;"><span style="font-size:20px;">${i.icon}</span><span class="s-name">${i.name} (${l}/20)</span></div><div><span class="s-price">💎 ${i.cost(l)}</span></div></div>`; }
+document.getElementById('shopTools').innerHTML=th;
+}
+
+function openFertBuyModal(k) {
+    const i = FERT_INFO[k]; const cur = i.currency;
+    const maxAfford = cur === 'coins' ? Math.floor(state.coins / i.cost) : Math.floor(state.rubies / i.cost);
+    document.getElementById('mTitle').innerText = `Купить: ${i.name}`;
+    document.getElementById('mDesc').innerText = `Цена: ${cur==='coins'?'💰':'💎'} ${formatMoney(i.cost)}. У вас: ${formatMoney(cur==='coins'?state.coins:state.rubies)}`;
+    let html = `<button class="upgrade-action-btn" onclick="buyFertBulk('${k}', 1)">Купить 1</button><button class="upgrade-action-btn" style="background:#1976d2;" onclick="buyFertBulk('${k}', 10)">Купить 10</button><button class="upgrade-action-btn" style="background:#ff9800; color:#000;" onclick="buyFertBulk('${k}', ${maxAfford})">Купить ВСЁ (${maxAfford})</button>`;
+    document.getElementById('mActionArea').innerHTML = html; document.getElementById('mEffect').innerHTML = ''; document.getElementById('infoModal').style.display = 'block';
+}
+function buyFertBulk(k, amount) {
+    if (amount <= 0) return;
+    const i = FERT_INFO[k]; const totalCost = i.cost * amount;
+    if (i.currency === 'coins') { if (state.coins >= totalCost) { state.coins -= totalCost; state.fertilizers[k] += amount; } else { sounds.error(); vibrate(100); return; } }
+    else { if (state.rubies >= totalCost) { state.rubies -= totalCost; state.fertilizers[k] += amount; } else { sounds.error(); vibrate(100); return; } }
+    sounds.upgrade(); vibrate(40); closeModal(); updateUI(); saveGame();
+}
+function buyMachine(k){ const i=MACHINE_INFO[k]; const l=state.machines[k]; if(l>=20) return; if(state.rubies>=i.cost(l)){ state.rubies-=i.cost(l); state.machines[k]++; sounds.upgrade(); vibrate([30, 50, 30]); updateUI(); saveGame(); } else { sounds.error(); vibrate(100); } }
+function openHireModal(type, key) {
+    const info = type === 'rental' ? RENTALS_INFO[key] : WORKERS_INFO[key];
+    document.getElementById('hireTitle').innerText = `Нанять: ${info.name}`; document.getElementById('hireDesc').innerHTML = info.desc;
+    const options = [ { time: 3600, mult: 1, label: '1 час' }, { time: 10800, mult: 2.5, label: '3 часа' }, { time: 21600, mult: 4.5, label: '6 часов' }, { time: 43200, mult: 8, label: '12 часов' }, { time: 86400, mult: 14, label: '24 часа' } ];
+    let html = '';
+    options.forEach(o => { const cost = Math.floor(info.cost * o.mult); html += `<button class="upgrade-action-btn" style="display:flex; justify-content:space-between; background:#1976d2;" onclick="confirmHire('${type}','${key}',${o.time},${cost})"><span>${o.label}</span><span>💎 ${cost}</span></button>`; });
+    document.getElementById('hireOptions').innerHTML = html; document.getElementById('hireModal').style.display = 'block';
+}
+function confirmHire(type, key, time, cost) {
+    if (state.rubies >= cost) { 
+        state.rubies -= cost; 
+        if (type === 'rental') { state.rentals[key] += time; } else { state.workers[key] += time; } 
+        sounds.upgrade(); vibrate([30, 50, 30]); closeModal(); updateUI(); saveGame(); 
+    } else { sounds.error(); vibrate(100); }
+}
+
+function renderTasks(){
+const os=BASE_SEEDS.find(s=>s.id==state.order.seedId);
+document.getElementById('orderText').innerText=`${state.order.amount} ${os.name} ${os.emoji}`;
+document.getElementById('orderReward').innerText=formatMoney(state.order.reward);
+const ib=state.barn[state.order.seedId]||0;
+document.getElementById('orderProgress').innerText=ib; document.getElementById('orderNeed').innerText=state.order.amount;
+const b=document.getElementById('btnSubmitOrder'); b.disabled = !(state.order.active && ib >= state.order.amount); b.innerText = state.order.active ? (ib>=state.order.amount?'Сдать':'Не хватает') : 'Выполнено';
+
+let dq='';
+const checkQ = (id, cond, prog, max, reward, claimVar) => {
+    const isClaimed = state.dailyQuests[claimVar];
+    if(isClaimed) return `<div style="background:rgba(76,175,80,0.1); border:1px solid #4caf50; padding:8px; border-radius:8px; margin-bottom:5px; font-size:12px;">✅ Выполнено!</div>`;
+    if(cond) return `<div style="background:rgba(255,255,255,0.1); padding:8px; border-radius:8px; margin-bottom:5px; display:flex; justify-content:space-between; align-items:center;"><span>${id}</span><button onclick="claimQuest('${claimVar}', ${reward})" style="background:#4caf50; color:#fff; border:none; padding:4px 8px; border-radius:4px; font-weight:800; font-size:11px;">Забрать (💎${reward})</button></div>`;
+    return `<div style="background:rgba(0,0,0,0.3); padding:8px; border-radius:8px; margin-bottom:5px; font-size:11px; color:#aaa;">${id} (${prog}/${max})</div>`;
+};
+dq += checkQ('Собери 20 растений', state.dailyQuests.harvest >= 20, state.dailyQuests.harvest, 20, 5, 'claimedH');
+dq += checkQ('Полей 10 растений', state.dailyQuests.water >= 10, state.dailyQuests.water, 10, 5, 'claimedW');
+dq += checkQ('Заработай 10K монет', state.dailyQuests.earn >= 10000, Math.floor(state.dailyQuests.earn), 10000, 10, 'claimedE');
+document.getElementById('dailyQuests').innerHTML = dq;
+
+const exC = document.getElementById('exCoins'); if(exC) exC.innerText = formatMoney(state.coins);
+const exR = document.getElementById('exRubies'); if(exR) exR.innerText = formatMoney(state.rubies);
+
+const pc = document.getElementById('pondCard');
+if (state.level < 4) pc.innerHTML = `<div style="text-align:center; opacity:0.5;"><div style="font-size:30px;">🔒</div>Откроется на 4 ур.</div>`;
+else { if(!document.getElementById('pondTimer')) pc.innerHTML = `<div style="color:#64b5f6; font-weight:800; margin-bottom:5px;">Рыбное место</div><div id="pondTimer" style="font-size:24px; margin:10px 0;">00:00</div><div>Улов: <b id="fishCount">0</b> 🐟</div><button class="upgrade-action-btn" style="background:#1976d2;" onclick="collectFish()">Собрать</button>`; document.getElementById('pondTimer').innerText = state.pond.fish>=10 ? 'ПОЛНО' : formatTime(state.pond.timeLeft); document.getElementById('fishCount').innerText = state.pond.fish; }
+
+const cc = document.getElementById('coopCard');
+if (state.level < 7) cc.innerHTML = `<div style="text-align:center; opacity:0.5;"><div style="font-size:30px;">🔒</div>Откроется на 7 ур.</div>`;
+else { if(!document.getElementById('coopTimer')) cc.innerHTML = `<div style="color:#ff9800; font-weight:800; margin-bottom:5px;">Курятник</div><div id="coopTimer" style="font-size:24px; margin:10px 0;">00:00</div><div>Яйца: <b id="eggCount">0</b> 🥚</div><button class="upgrade-action-btn" style="background:#ff9800; color:#000;" onclick="collectEggs()">Собрать</button>`; document.getElementById('coopTimer').innerText = formatTime(state.coop.timeLeft); document.getElementById('eggCount').innerText = state.coop.eggs; }
+
+let wh=''; for(const k in WORKERS_INFO){ const i=WORKERS_INFO[k]; const lk=state.level<i.reqLvl; const active = state.workers[k] > 0; wh+=`<li class="tool-row ${lk?'disabled':''}" style="margin-bottom:6px;" onclick="${lk?'':`openHireModal('worker','${k}')`}"><div style="display:flex; gap:8px;"><span style="font-size:20px;">${i.icon}</span><div><div class="s-name">${i.name}</div><div style="font-size:10px; color:#aaa;">${i.desc}</div></div></div><div>${active?`<span style="color:#8bc34a; font-size:12px;">${formatTime(state.workers[k])}</span>`:`<span class="s-price">💎 ${i.cost}</span>`}</div></li>`; }
+document.getElementById('workersList').innerHTML=wh;
+
+if(state.exchangeUnlocked) { document.getElementById('btnUnlockExchange').style.display = 'none'; document.getElementById('exchangeUI').style.display = 'block'; } else { document.getElementById('btnUnlockExchange').style.display = 'block'; document.getElementById('exchangeUI').style.display = 'none'; }
+}
+
+function claimQuest(claimVar, reward) {
+    state.dailyQuests[claimVar] = true;
+    state.rubies += reward; sounds.upgrade(); updateUI(); saveGame();
+}
+function submitOrder(){ if(!state.order.active) return; state.barn[state.order.seedId]-=state.order.amount; state.rubies+=state.order.reward; state.order.active=false; updateUI(); saveGame(); setTimeout(()=>{ generateNewOrder(); updateUI(); saveGame(); showNotification('Новый заказ!','#ffca28'); }, 3000); }
+function generateNewOrder(){ const ns=BASE_SEEDS[Math.floor(Math.random()*Math.min(BASE_SEEDS.length, Math.floor(state.level/3)+1))]; state.order={seedId:ns.id, amount:2+state.level, reward:10+state.level*2, active:true}; }
+
+function getBestSeedValue() {
+    const availSeeds = BASE_SEEDS.filter(s => state.level >= s.reqLvl);
+    return availSeeds[availSeeds.length - 1].sell;
+}
+function collectFish(){ 
+    if(state.pond.fish<=0) return; 
+    const e = Math.floor(state.pond.fish * getBestSeedValue() * 0.05); 
+    state.coins+=e; state.stats.earnedCoins+=e; 
+    state.pond.totalFish=(state.pond.totalFish||0)+state.pond.fish; 
+    state.pond.fish=0; 
+    sounds.sell(); showFloatingText(`+${formatMoney(e)} 💰`,'#ffca28'); updateUI(); saveGame(); 
+}
+function collectEggs(){ 
+    if(state.coop.eggs<=0) return; 
+    const e = Math.floor(state.coop.eggs * getBestSeedValue() * 0.15); 
+    state.coins+=e; state.stats.earnedCoins+=e; 
+    state.coop.eggs=0; 
+    sounds.sell(); showFloatingText(`+${formatMoney(e)} 💰`,'#ffca28'); updateUI(); saveGame(); 
+}
+
+function unlockExchange(){ if(state.rubies>=20){ state.rubies-=20; state.exchangeUnlocked=true; sounds.upgrade(); updateUI(); saveGame(); } else { sounds.error(); showNotification('Мало рубинов!', '#ff5252'); } }
+function exchange(type, amount){ if(type==='rubyToCoins' && state.rubies>=amount){ state.rubies-=amount; state.coins+=amount*5000*state.level; } else if(type==='coinsToRuby' && state.coins>=amount*5000*state.level){ state.coins-=amount*5000*state.level; state.rubies+=amount; } else return; sounds.sell(); updateUI(); saveGame(); }
+
+function renderProfile(){
+document.getElementById('profileName').innerText = state.profile.name;
+document.getElementById('profileTitle').innerText = getTitle(state.level).name;
+document.getElementById('profileFarmName').innerText = state.profile.farmName;
+document.getElementById('profileAvatar').innerText = state.profile.avatar;
+document.getElementById('pLevel').innerText = state.level;
+document.getElementById('profilePlayTime').innerText = formatTime(state.profile.totalPlayTime);
+const th = prestigeThreshold(); const earned = state.stats.earnedCoins;
+const pct = Math.min(100, (earned/th)*100);
+document.getElementById('prestigeBar').style.width = pct + '%';
+document.getElementById('prestigeProgressText').innerText = `${formatMoney(earned)} / ${formatMoney(th)}`;
+document.getElementById('prestigeBonusText').innerText = 'x' + (1 + .25*state.prestige).toFixed(2);
+const pb = document.getElementById('btnPrestige');
+if(earned >= th) { pb.disabled = false; pb.innerText = `ЗАБРАТЬ ПРЕСТИЖ (+25%)`; } else { pb.disabled = true; pb.innerText = `Нужно: ${formatMoney(th-earned)}`; }
+let ah=''; ACHIEVEMENTS.forEach(a=>{ const d=a.check(state); const c=state.claimedAchievements.includes(a.id); let btn = ''; if(d && !c) btn = `<button onclick="claimAch('${a.id}',${a.reward})" style="background:#4caf50; color:#fff; border:none; padding:4px 8px; border-radius:4px; font-weight:800; font-size:11px;">Забрать</button>`; else if(c) btn = `✅`; ah+=`<div style="background:rgba(255,255,255,0.05); padding:10px; border-radius:8px; margin-bottom:6px; display:flex; align-items:center; gap:10px; border:1px solid ${d?'#4caf50':'rgba(255,255,255,0.1)'};"><div style="font-size:24px;">${a.icon}</div><div style="flex-grow:1;"><div style="font-size:12px; font-weight:800;">${a.title}</div><div style="font-size:10px; color:#aaa;">${a.desc}</div></div>${btn}</div>`; });
+document.getElementById('achievementsList').innerHTML = ah;
+}
+function claimAch(id, r){ if(state.claimedAchievements.includes(id)) return; state.claimedAchievements.push(id); state.rubies+=r; sounds.upgrade(); updateUI(); saveGame(); }
+function changeAvatar(){ const a=['👨‍🌾','👩‍🌾','🤠','👑','🤖','🦊','🐻']; let i=a.indexOf(state.profile.avatar); if(i===-1)i=0; state.profile.avatar=a[(i+1)%a.length]; updateUI(); saveGame(); }
+function checkPrestigeEligibility(){ state.canPrestige = state.stats.earnedCoins >= prestigeThreshold(); }
+function doPrestige(){
+    if(!confirm('Сбросить ферму ради бонуса?')) return; 
+    const p=state.profile, a=state.claimedAchievements, s=state.settings, bank=state.exchangeUnlocked;
+    state=freshState(); 
+    state.profile=p; state.claimedAchievements=a; state.settings=s; state.exchangeUnlocked=bank;
+    state.prestige++; state.prestigeBonus=1+.25*state.prestige; 
+    saveGame(); updateUI(); sounds.upgrade(); showNotification('ПРЕСТИЖ ВЫПОЛНЕН!','#9c27b0'); 
+}
+
+function switchTab(t){ 
+    ['Farm','Shop','Tasks','Profile'].forEach(x=>{document.getElementById('tab'+x).style.display='none'; document.getElementById('nav'+x).classList.remove('active');}); 
+    document.getElementById('tab'+t).style.display=t==='Farm'?'flex':'block'; 
+    document.getElementById('nav'+t).classList.add('active'); 
+    document.querySelector('.main-content').scrollTop = 0; 
+
+    if (t === 'Farm') { document.getElementById('barnArea').style.display = 'flex'; } 
+    else { document.getElementById('barnArea').style.display = 'none'; }
+}
+
+function gameLoop(){
+    state.profile.totalPlayTime++;
+    let nu = false;
+    
+    state.weather.timeLeft--;
+    if(state.weather.timeLeft <= 0) { const w = ['sun', 'rain', 'drought']; state.weather.type = w[Math.floor(Math.random()*w.length)]; state.weather.timeLeft = 900; showNotification(`Погода: ${state.weather.type==='sun'?'☀️ Солнце':state.weather.type==='rain'?'🌧️ Дождь':'🔥 Засуха'}`, '#fff'); nu = true; }
+    if(state.weather.type === 'rain') { state.plots.forEach((p,i) => { if(p.status==='dry') { waterPlant(i); nu=true; } }); }
+    
+    state.market.timeLeft--;
+    if(state.market.timeLeft <= 0) { state.market.cropId = Math.floor(Math.random() * Math.min(state.level, BASE_SEEDS.length)) + 1; state.market.timeLeft = 3600; showNotification(`📈 Спрос на ${BASE_SEEDS.find(s=>s.id===state.market.cropId).name}! x2`, '#ffca28'); nu = true; }
+    
+    ['yarilo','petrovich'].forEach(k => { if(state.workers[k]>0) { state.workers[k]--; if(state.workers[k]===0) nu=true; } });
+    if(state.workers.yarilo > 0) { state.plots.forEach((p,i) => { if(p.status==='dry') { waterPlant(i); nu=true; } else if(p.status==='weeds') { weedPlant(i); nu=true; } else if(p.status==='ready') { harvest(i, true); nu=true; } }); }
+    if(state.machines.irrigator > 0) { state.plots.forEach((p,i) => { if(p.status==='dry') { waterPlant(i); nu=true; } }); }
+    
+    let isGrowing = false;
+    state.plots.forEach(p => { 
+        if(p.status === 'growing') { 
+            p.timeLeft--; 
+            isGrowing = true;
+            if(p.timeLeft <= p.maxTime*0.5 && !p.halfTimeTriggered && state.rentals.scarecrow===0 && state.workers.yarilo===0) { 
+                p.halfTimeTriggered = true; p.status = 'weeds'; nu = true; 
+            } else if(p.timeLeft <= 0) { 
+                p.timeLeft = 0; p.status = 'ready'; nu = true; 
+            } 
+        } 
+    });
+    
+    if(state.level >= 4 && state.pond.fish < 10) { state.pond.timeLeft--; if(state.pond.timeLeft <= 0) { state.pond.fish++; state.pond.timeLeft = state.pond.maxTime; nu=true; } }
+    if(state.level >= 7) { state.coop.timeLeft--; if(state.coop.timeLeft <= 0) { state.coop.eggs++; state.coop.timeLeft = state.coop.maxTime; nu=true; } }
+    
+    if (isGrowing) updateTimers();
+    if(nu) { updateUI(); saveGameThrottled(); }
+}
+
+updateUI();
+switchTab('Farm');
+setInterval(gameLoop, 1000);
+</script>
+</body>
+</html>
